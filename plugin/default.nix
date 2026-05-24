@@ -18,7 +18,7 @@ rustPlatform.buildRustPackage {
 
   cargoLock = {
     lockFile = ./Cargo.lock;
-    outputHashes."nvim-oxi-0.6.0" = "sha256-ak7hbl0swzaQT3AFzjbS4TollhfWLbMkEYuP4S2o6+I=";
+    outputHashes."nvim-oxi-0.6.0" = "sha256-5SyMiDUT4b+WCdhUEKgGdJjCABz69Lur4V1lEP0F6UM=";
   };
 
   nativeBuildInputs = [

@@ -21,7 +21,11 @@ use crate::{
     fcitx5::{candidates::UpdateType, connection::prepare},
     plugin::Fcitx5Plugin,
 };
-use crate::{lock_logged, plugin::get_state, utils::do_feedkeys_noremap};
+use crate::{
+    lock_logged,
+    plugin::get_state,
+    utils::{do_feedkeys_noremap, run_callback},
+};
 
 use super::{autocmds::deregister_autocommands, keymaps::register_keymaps};
 
@@ -32,7 +36,11 @@ pub fn register_commands() -> oxi::Result<()> {
     // Define user commands
     api::create_user_command(
         "Fcitx5PluginLoad",
-        move |_| load_plugin(get_state(), &api::get_current_buf()),
+        move |_| {
+            run_callback("Fcitx5PluginLoad", (), || {
+                load_plugin(get_state(), &api::get_current_buf())
+            })
+        },
         &CreateCommandOpts::builder()
             .desc("Setup input method auto-activation")
             .build(),
@@ -40,7 +48,11 @@ pub fn register_commands() -> oxi::Result<()> {
 
     api::create_user_command(
         "Fcitx5PluginUnload",
-        move |_| unload_plugin(get_state(), &api::get_current_buf()),
+        move |_| {
+            run_callback("Fcitx5PluginUnload", (), || {
+                unload_plugin(get_state(), &api::get_current_buf())
+            })
+        },
         &CreateCommandOpts::builder()
             .desc("Disable input method auto-activation")
             .build(),
@@ -48,7 +60,11 @@ pub fn register_commands() -> oxi::Result<()> {
 
     api::create_user_command(
         "Fcitx5PluginToggle",
-        move |_| toggle_plugin(get_state(), &api::get_current_buf()),
+        move |_| {
+            run_callback("Fcitx5PluginToggle", (), || {
+                toggle_plugin(get_state(), &api::get_current_buf())
+            })
+        },
         &CreateCommandOpts::builder()
             .desc("Toggle input method auto-activation")
             .build(),
@@ -60,20 +76,22 @@ pub fn register_commands() -> oxi::Result<()> {
         {
             let state = state.clone();
             move |_| {
-                let state_guard = state.lock().unwrap();
-                let buf = api::get_current_buf();
-                if !state_guard.initialized(&buf) {
-                    oxi::print!(
-                        "{PLUGIN_NAME}: not loaded. Run :Fcitx5PluginLoad first"
-                    );
-                    return Ok(());
-                }
+                run_callback("Fcitx5IMToggle", (), || -> oxi::Result<()> {
+                    let state_guard = state.lock().unwrap();
+                    let buf = api::get_current_buf();
+                    if !state_guard.initialized(&buf) {
+                        oxi::print!(
+                            "{PLUGIN_NAME}: not loaded. Run :Fcitx5PluginLoad first"
+                        );
+                        return Ok(());
+                    }
 
-                ignore_dbus_no_interface_error!(state_guard.toggle_im(&buf));
+                    ignore_dbus_no_interface_error!(state_guard.toggle_im(&buf));
 
-                oxi::print!("{}", state_guard.get_im(&buf).map_err(as_api_error)?);
+                    oxi::print!("{}", state_guard.get_im(&buf).map_err(as_api_error)?);
 
-                Ok::<_, oxi::Error>(())
+                    Ok(())
+                })
             }
         },
         &CreateCommandOpts::builder()
@@ -86,17 +104,19 @@ pub fn register_commands() -> oxi::Result<()> {
         {
             let state = state.clone();
             move |_| {
-                let state_guard = state.lock().unwrap();
-                let buf = api::get_current_buf();
-                if !state_guard.initialized(&buf) {
-                    oxi::print!(
-                        "{PLUGIN_NAME}: not loaded. Run :Fcitx5PluginLoad first"
-                    );
-                    return Ok(());
-                }
+                run_callback("Fcitx5IMActivate", (), || -> oxi::Result<()> {
+                    let state_guard = state.lock().unwrap();
+                    let buf = api::get_current_buf();
+                    if !state_guard.initialized(&buf) {
+                        oxi::print!(
+                            "{PLUGIN_NAME}: not loaded. Run :Fcitx5PluginLoad first"
+                        );
+                        return Ok(());
+                    }
 
-                ignore_dbus_no_interface_error!(state_guard.activate_im(&buf));
-                Ok::<_, oxi::Error>(())
+                    ignore_dbus_no_interface_error!(state_guard.activate_im(&buf));
+                    Ok(())
+                })
             }
         },
         &CreateCommandOpts::default(),
@@ -107,17 +127,19 @@ pub fn register_commands() -> oxi::Result<()> {
         {
             let state = state.clone();
             move |_| {
-                let state_guard = state.lock().unwrap();
-                let buf = api::get_current_buf();
-                if !state_guard.initialized(&buf) {
-                    oxi::print!(
-                        "{PLUGIN_NAME}: not loaded. Run :Fcitx5PluginLoad first"
-                    );
-                    return Ok(());
-                }
+                run_callback("Fcitx5IMDeactivate", (), || -> oxi::Result<()> {
+                    let state_guard = state.lock().unwrap();
+                    let buf = api::get_current_buf();
+                    if !state_guard.initialized(&buf) {
+                        oxi::print!(
+                            "{PLUGIN_NAME}: not loaded. Run :Fcitx5PluginLoad first"
+                        );
+                        return Ok(());
+                    }
 
-                ignore_dbus_no_interface_error!(state_guard.deactivate_im(&buf));
-                Ok::<_, oxi::Error>(())
+                    ignore_dbus_no_interface_error!(state_guard.deactivate_im(&buf));
+                    Ok(())
+                })
             }
         },
         &CreateCommandOpts::default(),
@@ -201,8 +223,11 @@ pub fn load_plugin(state: Arc<Mutex<Fcitx5Plugin>>, buf: &Buffer) -> oxi::Result
     state_guard.ctx.insert(buf.handle(), ctx.clone());
     ignore_dbus_no_interface_error!(state_guard.deactivate_im(buf));
 
-    let trigger =
-        AsyncHandle::new(move || process_im_window_updates(get_im_window_state()))?;
+    let trigger = AsyncHandle::new(move || {
+        run_callback("process_im_window_updates", (), || {
+            process_im_window_updates(get_im_window_state())
+        })
+    })?;
 
     // Setup candidate receivers
     setup_im_window_receivers(&ctx, im_window_state, trigger.clone())

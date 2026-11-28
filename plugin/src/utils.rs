@@ -51,6 +51,34 @@ pub fn as_api_error(e: impl std::error::Error) -> ApiError {
     ApiError::Other(e.to_string())
 }
 
+/// Report a recoverable error to Neovim without returning `Err` across
+/// `nvim-oxi`'s `extern "C"` Lua callback boundary (`c_fun`), which would
+/// otherwise abort Neovim when LuaJIT unwinds `lua_error`.
+pub fn report_error<E: std::fmt::Display>(context: &str, err: E) {
+    api::err_writeln(&format!(
+        "{}: {}: {}",
+        crate::plugin::PLUGIN_NAME,
+        context,
+        err,
+    ));
+}
+
+/// Execute a Lua callback body and report any `Err` via `api::err_writeln`,
+/// returning `default` instead of propagating `Err` across `c_fun`.
+pub fn run_callback<T, E: std::fmt::Display>(
+    context: &str,
+    default: T,
+    f: impl FnOnce() -> Result<T, E>,
+) -> T {
+    match f() {
+        Ok(val) => val,
+        Err(err) => {
+            report_error(context, err);
+            default
+        }
+    }
+}
+
 /// Delegate to the VimL function nvim_feedkeys() (:h nvim_feedkeys())
 /// We use this instead of [`nvim_oxi::api::replace_termcodes`] with [`nvim_oxi::api::feedkeys`],
 /// because <Esc>, <Left>, <Right> do not work properly with those (as of nvim-oxi v0.5.1).

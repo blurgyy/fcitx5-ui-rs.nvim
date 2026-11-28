@@ -10,7 +10,7 @@ use crate::{
         get_im_window_state, get_state, Fcitx5Plugin, KEYMAPS, PASSTHROUGH_KEYMAPS,
         PLUGIN_NAME,
     },
-    utils::{as_api_error, do_feedkeys_noremap},
+    utils::{as_api_error, do_feedkeys_noremap, run_callback},
 };
 
 use super::commands::process_im_window_updates;
@@ -120,7 +120,11 @@ pub fn register_keymaps(
             &SetKeymapOpts::builder()
                 .noremap(true)
                 .silent(true)
-                .callback(move |_| handle_special_key(&k, &api::get_current_buf()))
+                .callback(move |_| {
+                    run_callback("special keymap", (), || {
+                        handle_special_key(&k, &api::get_current_buf())
+                    })
+                })
                 .build(),
         )?;
     }

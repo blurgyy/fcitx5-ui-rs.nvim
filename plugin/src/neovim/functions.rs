@@ -6,8 +6,9 @@ use nvim_oxi::{
     },
 };
 
-use crate::plugin::{
-    config::PluginConfig, get_im_window_state, get_state, PLUGIN_NAME,
+use crate::{
+    plugin::{config::PluginConfig, get_im_window_state, get_state, PLUGIN_NAME},
+    utils::run_callback,
 };
 
 use super::commands::toggle_plugin;
@@ -61,7 +62,11 @@ pub fn setup(config: PluginConfig) -> bool {
             &SetKeymapOpts::builder()
                 .noremap(true)
                 .silent(true)
-                .callback(move |_| toggle_plugin(get_state(), &api::get_current_buf()))
+                .callback(move |_| {
+                    run_callback("on_key", (), || {
+                        toggle_plugin(get_state(), &api::get_current_buf())
+                    })
+                })
                 .build(),
         )
         .and_then(|_| {
@@ -73,7 +78,9 @@ pub fn setup(config: PluginConfig) -> bool {
                     .noremap(true)
                     .silent(true)
                     .callback(move |_| {
-                        toggle_plugin(get_state(), &api::get_current_buf())
+                        run_callback("on_key", (), || {
+                            toggle_plugin(get_state(), &api::get_current_buf())
+                        })
                     })
                     .build(),
             )

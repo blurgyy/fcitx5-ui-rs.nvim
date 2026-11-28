@@ -19,7 +19,7 @@ use crate::{
     fcitx5::candidates::IMWindowState,
     lock_logged,
     neovim::commands::process_im_window_updates,
-    utils::{do_feedkeys_noremap, CURSOR_INDICATOR},
+    utils::{do_feedkeys_noremap, run_callback, CURSOR_INDICATOR},
 };
 use crate::{ignore_dbus_no_interface_error, utils::as_api_error};
 
@@ -49,7 +49,11 @@ lazy_static::lazy_static! {
                  im_window_guard.mark_for_insert(insert_text);
                  ignore_dbus_no_interface_error!(state_guard.reset_im_ctx(buf));
                  drop(im_window_guard);
-                 oxi::schedule(move |_| process_im_window_updates(im_window_state.clone()));
+                 oxi::schedule(move |_| {
+                     run_callback("process_im_window_updates", (), || {
+                         process_im_window_updates(im_window_state.clone())
+                     })
+                 });
                  Ok(())
              })
          );
@@ -67,7 +71,11 @@ lazy_static::lazy_static! {
                     return Ok(());
                 }
                 drop(im_window_guard);
-                oxi::schedule(move |_| process_im_window_updates(im_window_state.clone()));
+                oxi::schedule(move |_| {
+                    run_callback("process_im_window_updates", (), || {
+                        process_im_window_updates(im_window_state.clone())
+                    })
+                });
                 Ok(())
             })
         );
